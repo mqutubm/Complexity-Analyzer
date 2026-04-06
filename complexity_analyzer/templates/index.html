@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Complexity Analyzer</title>
+  <meta name="description" content="SaaS-style complexity analyzer with modern motion UI." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: { 500: '#3b82f6', 600: '#2563eb' },
+            vio: { 500: '#8b5cf6' },
+          },
+          boxShadow: {
+            glow: '0 0 40px rgba(59,130,246,0.35)',
+          },
+        },
+      },
+    };
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/material-darker.min.css" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body class="min-h-screen bg-[#020617] text-slate-100 antialiased">
+  <div class="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
+    <div class="absolute -top-32 right-[8%] h-96 w-96 rounded-full bg-blue-500/25 blur-3xl"></div>
+    <div class="absolute bottom-[-120px] left-[7%] h-96 w-96 rounded-full bg-violet-500/25 blur-3xl"></div>
+  </div>
+
+  <div class="mx-auto w-full max-w-[1440px] px-4 pb-10 pt-4 sm:px-6 lg:px-8">
+    <header class="surface motion-item flex min-h-[74px] items-center justify-between rounded-2xl px-4 sm:px-6" data-motion style="--motion-delay:0ms">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-vio-500 text-white shadow-glow">
+          <span class="text-lg">⚡</span>
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold tracking-tight sm:text-xl">Complexity Analyzer</h1>
+          <p class="text-xs text-slate-400">SaaS-grade code complexity insights</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="themeToggle" class="glass-btn" title="Toggle theme">
+          <span aria-hidden="true">◐</span>
+          <span>Theme</span>
+        </button>
+        <button id="analyzeBtn" class="primary-btn">
+          <span class="spinner hidden" id="analyzeSpinner"></span>
+          <span aria-hidden="true">✨</span>
+          <span>Analyze</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="motion-item mt-8 grid gap-6 lg:grid-cols-2" data-motion style="--motion-delay:80ms">
+      <div>
+        <p class="mb-2 inline-flex rounded-full border border-blue-400/30 bg-blue-400/10 px-3 py-1 text-xs font-semibold text-blue-200">Developer Productivity</p>
+        <h2 class="text-balance text-3xl font-black leading-tight text-white sm:text-5xl">
+          Analyze complexity in seconds with a beautiful SaaS workflow.
+        </h2>
+        <p class="mt-4 max-w-xl text-slate-300">
+          Paste code, run analysis, and get clean time/space complexity output with explanation cards and motion-rich interactions.
+        </p>
+      </div>
+      <div class="surface-soft motion-item rounded-2xl p-5" data-motion style="--motion-delay:140ms">
+        <h3 class="mb-4 text-sm font-semibold uppercase tracking-[0.18em] text-slate-400">Why teams love it</h3>
+        <ul class="space-y-3 text-sm text-slate-200">
+          <li class="flex items-start gap-2"><span class="text-blue-400">●</span> Live code editor with syntax highlighting</li>
+          <li class="flex items-start gap-2"><span class="text-violet-400">●</span> Instant complexity cards for decisions</li>
+          <li class="flex items-start gap-2"><span class="text-blue-300">●</span> Responsive, modern dashboard UI</li>
+        </ul>
+      </div>
+    </section>
+
+    <main class="motion-item mt-8 grid min-h-[70vh] gap-4 lg:grid-cols-2" data-motion style="--motion-delay:180ms">
+      <section class="surface flex min-h-[560px] flex-col rounded-2xl">
+        <div class="flex items-center justify-between border-b border-white/10 px-4 py-3">
+          <h2 class="flex items-center gap-2 text-sm font-semibold text-slate-200">
+            <span class="text-blue-300">{ }</span>
+            <span>Code Editor</span>
+          </h2>
+          <div class="flex items-center gap-2">
+            <label for="langSelect" class="sr-only">Language</label>
+            <select id="langSelect" class="select-ui">
+              <option value="auto">Auto Detect</option>
+              <option value="python">Python</option>
+              <option value="cpp">C++</option>
+              <option value="c">C</option>
+              <option value="java">Java</option>
+              <option value="javascript">JavaScript</option>
+              <option value="pseudocode">Pseudocode</option>
+            </select>
+            <button id="clearBtn" class="glass-btn">Clear</button>
+          </div>
+        </div>
+
+        <div class="editor-container flex-1">
+          <textarea id="codeEditor" placeholder="Paste your code here..."></textarea>
+        </div>
+
+        <div class="border-t border-white/10 p-4">
+          <p class="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Sample snippets</p>
+          <div id="sampleButtons" class="sample-buttons"></div>
+        </div>
+      </section>
+
+      <section class="surface flex min-h-[560px] flex-col rounded-2xl">
+        <div class="flex items-center justify-between border-b border-white/10 px-4 py-3">
+          <h2 class="flex items-center gap-2 text-sm font-semibold text-slate-200">
+            <span class="text-violet-300">◈</span>
+            <span>Analysis Output</span>
+          </h2>
+          <button id="copyResultsBtn" class="glass-btn">Copy</button>
+        </div>
+
+        <div id="emptyState" class="state-card motion-panel">
+          <h3 class="text-xl font-bold text-white">Ready to analyze</h3>
+          <p class="mt-2 text-slate-300">Paste code on the left and click Analyze to get complexity results.</p>
+        </div>
+
+        <div id="loadingState" class="state-card motion-panel hidden">
+          <div class="loading-wrap">
+            <span class="spinner large"></span>
+            <p>Analyzing your code...</p>
+          </div>
+        </div>
+
+        <div id="errorState" class="state-card motion-panel hidden error">
+          <h3 class="text-xl font-bold text-rose-300">Could not analyze</h3>
+          <p id="errorText" class="mt-2 text-rose-100">Something went wrong.</p>
+        </div>
+
+        <div id="resultState" class="result-content hidden">
+          <div class="result-grid">
+            <article class="result-card">
+              <p class="label">Time Complexity</p>
+              <p id="timeComplexity" class="value">-</p>
+            </article>
+            <article class="result-card">
+              <p class="label">Space Complexity</p>
+              <p id="spaceComplexity" class="value">-</p>
+            </article>
+          </div>
+
+          <article class="result-card explanation-card">
+            <p class="label">Explanation</p>
+            <p id="explanationText">-</p>
+          </article>
+
+          <article class="result-card">
+            <p class="label">Detected Language</p>
+            <p id="detectedLanguage" class="value subtle">-</p>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/clike/clike.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: complexity-analyzer
+    runtime: python
+    buildCommand: pip install -r complexity_analyzer/requirements.txt
+    startCommand: gunicorn --chdir complexity_analyzer --bind 0.0.0.0:$PORT gui.server:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
