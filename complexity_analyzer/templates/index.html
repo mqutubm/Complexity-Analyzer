@@ -3,170 +3,206 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Complexity Analyzer</title>
-  <meta name="description" content="SaaS-style complexity analyzer with modern motion UI." />
+  <title>Algorithm Complexity Analyzer</title>
+  <meta name="description" content="Expert algorithm time and space complexity analyzer. Paste any code and get best, average, worst-case breakdowns instantly." />
+
+  <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            brand: { 500: '#3b82f6', 600: '#2563eb' },
-            vio: { 500: '#8b5cf6' },
-          },
-          boxShadow: {
-            glow: '0 0 40px rgba(59,130,246,0.35)',
-          },
-        },
-      },
-    };
-  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- CodeMirror editor -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/material-darker.min.css" />
-  <link rel="stylesheet" href="/static/style.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css" />
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
 </head>
-<body class="min-h-screen bg-[#020617] text-slate-100 antialiased">
-  <div class="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
-    <div class="absolute -top-32 right-[8%] h-96 w-96 rounded-full bg-blue-500/25 blur-3xl"></div>
-    <div class="absolute bottom-[-120px] left-[7%] h-96 w-96 rounded-full bg-violet-500/25 blur-3xl"></div>
-  </div>
+<body>
 
-  <div class="mx-auto w-full max-w-[1440px] px-4 pb-10 pt-4 sm:px-6 lg:px-8">
-    <header class="surface motion-item flex min-h-[74px] items-center justify-between rounded-2xl px-4 sm:px-6" data-motion style="--motion-delay:0ms">
-      <div class="flex items-center gap-3">
-        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-vio-500 text-white shadow-glow">
-          <span class="text-lg">⚡</span>
-        </div>
-        <div>
-          <h1 class="text-lg font-extrabold tracking-tight sm:text-xl">Complexity Analyzer</h1>
-          <p class="text-xs text-slate-400">SaaS-grade code complexity insights</p>
-        </div>
+<!-- ── Ambient Background ───────────────────────────────────────────────── -->
+<div class="bg-orbs">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+</div>
+
+<!-- ── Header ───────────────────────────────────────────────────────────── -->
+<header class="header">
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+        </svg>
       </div>
-
-      <div class="flex items-center gap-2">
-        <button id="themeToggle" class="glass-btn" title="Toggle theme">
-          <span aria-hidden="true">◐</span>
-          <span>Theme</span>
-        </button>
-        <button id="analyzeBtn" class="primary-btn">
-          <span class="spinner hidden" id="analyzeSpinner"></span>
-          <span aria-hidden="true">✨</span>
-          <span>Analyze</span>
-        </button>
-      </div>
-    </header>
-
-    <section class="motion-item mt-8 grid gap-6 lg:grid-cols-2" data-motion style="--motion-delay:80ms">
       <div>
-        <p class="mb-2 inline-flex rounded-full border border-blue-400/30 bg-blue-400/10 px-3 py-1 text-xs font-semibold text-blue-200">Developer Productivity</p>
-        <h2 class="text-balance text-3xl font-black leading-tight text-white sm:text-5xl">
-          Analyze complexity in seconds with a beautiful SaaS workflow.
-        </h2>
-        <p class="mt-4 max-w-xl text-slate-300">
-          Paste code, run analysis, and get clean time/space complexity output with explanation cards and motion-rich interactions.
-        </p>
+        <h1 class="brand-title">Complexity Analyzer</h1>
+        <p class="brand-sub">Expert algorithm analysis tool</p>
       </div>
-      <div class="surface-soft motion-item rounded-2xl p-5" data-motion style="--motion-delay:140ms">
-        <h3 class="mb-4 text-sm font-semibold uppercase tracking-[0.18em] text-slate-400">Why teams love it</h3>
-        <ul class="space-y-3 text-sm text-slate-200">
-          <li class="flex items-start gap-2"><span class="text-blue-400">●</span> Live code editor with syntax highlighting</li>
-          <li class="flex items-start gap-2"><span class="text-violet-400">●</span> Instant complexity cards for decisions</li>
-          <li class="flex items-start gap-2"><span class="text-blue-300">●</span> Responsive, modern dashboard UI</li>
-        </ul>
-      </div>
-    </section>
-
-    <main class="motion-item mt-8 grid min-h-[70vh] gap-4 lg:grid-cols-2" data-motion style="--motion-delay:180ms">
-      <section class="surface flex min-h-[560px] flex-col rounded-2xl">
-        <div class="flex items-center justify-between border-b border-white/10 px-4 py-3">
-          <h2 class="flex items-center gap-2 text-sm font-semibold text-slate-200">
-            <span class="text-blue-300">{ }</span>
-            <span>Code Editor</span>
-          </h2>
-          <div class="flex items-center gap-2">
-            <label for="langSelect" class="sr-only">Language</label>
-            <select id="langSelect" class="select-ui">
-              <option value="auto">Auto Detect</option>
-              <option value="python">Python</option>
-              <option value="cpp">C++</option>
-              <option value="c">C</option>
-              <option value="java">Java</option>
-              <option value="javascript">JavaScript</option>
-              <option value="pseudocode">Pseudocode</option>
-            </select>
-            <button id="clearBtn" class="glass-btn">Clear</button>
-          </div>
-        </div>
-
-        <div class="editor-container flex-1">
-          <textarea id="codeEditor" placeholder="Paste your code here..."></textarea>
-        </div>
-
-        <div class="border-t border-white/10 p-4">
-          <p class="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Sample snippets</p>
-          <div id="sampleButtons" class="sample-buttons"></div>
-        </div>
-      </section>
-
-      <section class="surface flex min-h-[560px] flex-col rounded-2xl">
-        <div class="flex items-center justify-between border-b border-white/10 px-4 py-3">
-          <h2 class="flex items-center gap-2 text-sm font-semibold text-slate-200">
-            <span class="text-violet-300">◈</span>
-            <span>Analysis Output</span>
-          </h2>
-          <button id="copyResultsBtn" class="glass-btn">Copy</button>
-        </div>
-
-        <div id="emptyState" class="state-card motion-panel">
-          <h3 class="text-xl font-bold text-white">Ready to analyze</h3>
-          <p class="mt-2 text-slate-300">Paste code on the left and click Analyze to get complexity results.</p>
-        </div>
-
-        <div id="loadingState" class="state-card motion-panel hidden">
-          <div class="loading-wrap">
-            <span class="spinner large"></span>
-            <p>Analyzing your code...</p>
-          </div>
-        </div>
-
-        <div id="errorState" class="state-card motion-panel hidden error">
-          <h3 class="text-xl font-bold text-rose-300">Could not analyze</h3>
-          <p id="errorText" class="mt-2 text-rose-100">Something went wrong.</p>
-        </div>
-
-        <div id="resultState" class="result-content hidden">
-          <div class="result-grid">
-            <article class="result-card">
-              <p class="label">Time Complexity</p>
-              <p id="timeComplexity" class="value">-</p>
-            </article>
-            <article class="result-card">
-              <p class="label">Space Complexity</p>
-              <p id="spaceComplexity" class="value">-</p>
-            </article>
-          </div>
-
-          <article class="result-card explanation-card">
-            <p class="label">Explanation</p>
-            <p id="explanationText">-</p>
-          </article>
-
-          <article class="result-card">
-            <p class="label">Detected Language</p>
-            <p id="detectedLanguage" class="value subtle">-</p>
-          </article>
-        </div>
-      </section>
-    </main>
+    </div>
+    <nav class="header-nav">
+      <button class="nav-btn" id="themeToggle" title="Toggle theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="18" height="18">
+          <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/>
+          <line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/>
+          <line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+        </svg>
+      </button>
+    </nav>
   </div>
+</header>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/clike/clike.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
-  <script src="/static/app.js"></script>
+<!-- ── Main Layout ───────────────────────────────────────────────────────── -->
+<main class="main">
+
+  <!-- ── LEFT PANEL — Code Input ─────────────────────────────────────────── -->
+  <section class="panel panel-left" id="inputPanel">
+
+    <!-- Toolbar -->
+    <div class="panel-toolbar">
+      <span class="panel-label">Code Input</span>
+      <div class="toolbar-right">
+        <div class="lang-selector-wrap">
+          <label class="sr-only" for="langSelect">Language</label>
+          <select id="langSelect" class="lang-select">
+            <option value="auto">Auto-detect</option>
+            <option value="python">Python</option>
+            <option value="cpp">C++</option>
+            <option value="c">C</option>
+            <option value="java">Java</option>
+            <option value="javascript">JavaScript</option>
+            <option value="pseudocode">Pseudocode</option>
+          </select>
+        </div>
+        <button class="icon-btn" id="clearBtn" title="Clear code">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="16" height="16">
+            <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/>
+            <path d="M10 11v6"/><path d="M14 11v6"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Code Editor -->
+    <div class="editor-wrap" id="editorWrap">
+      <textarea id="codeEditor" spellcheck="false">def bubble_sort(arr):
+    n = len(arr)
+    for i in range(n):
+        for j in range(0, n - i - 1):
+            if arr[j] > arr[j + 1]:
+                arr[j], arr[j + 1] = arr[j + 1], arr[j]
+    return arr</textarea>
+    </div>
+
+    <!-- Analyze Button -->
+    <div class="analyze-bar">
+      <button class="analyze-btn" id="analyzeBtn">
+        <span class="analyze-btn-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+        </span>
+        <span class="analyze-btn-text">Analyze</span>
+        <span class="analyze-spinner" id="analyzeSpinner"></span>
+      </button>
+      <div class="keyboard-hint">Ctrl + Enter</div>
+    </div>
+
+    <!-- Demo Bar -->
+    <div class="demo-bar">
+      <span class="demo-label">Examples:</span>
+      <div class="demo-chips" id="demoChips">
+        <!-- populated by JS -->
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ── RIGHT PANEL — Results ────────────────────────────────────────────── -->
+  <section class="panel panel-right" id="resultsPanel">
+
+    <!-- Empty state -->
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon">
+        <svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg" width="72" height="72">
+          <circle cx="40" cy="40" r="38" stroke="url(#eg)" stroke-width="2" stroke-dasharray="6 4"/>
+          <path d="M28 40 L36 48 L52 32" stroke="url(#eg2)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <defs>
+            <linearGradient id="eg" x1="0" y1="0" x2="80" y2="80" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#6366f1"/><stop offset="1" stop-color="#8b5cf6"/>
+            </linearGradient>
+            <linearGradient id="eg2" x1="28" y1="40" x2="52" y2="32" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#6366f1"/><stop offset="1" stop-color="#a78bfa"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <h2 class="empty-title">Ready to Analyze</h2>
+      <p class="empty-desc">Paste your code on the left and click <strong>Analyze</strong>,<br/>or pick an example to get started.</p>
+    </div>
+
+    <!-- Results content (hidden until analysis) -->
+    <div class="results" id="resultsContent" style="display:none">
+
+      <!-- Language Badge + Description -->
+      <div class="result-header" id="resultHeader"></div>
+
+      <!-- Complexity Score Card -->
+      <div class="score-section" id="scoreSection"></div>
+
+      <!-- Summary Cards (Best / Avg / Worst / Space) -->
+      <div class="case-grid" id="caseGrid"></div>
+
+      <!-- Step 1: Breakdown -->
+      <div class="section-card" id="breakdownCard">
+        <div class="section-card-header">
+          <div class="section-label">Step 1</div>
+          <h3>Code Breakdown</h3>
+        </div>
+        <div class="breakdown-grid" id="breakdownGrid"></div>
+      </div>
+
+      <!-- Step 2: Recurrence (shown only if recursive) -->
+      <div class="section-card hidden" id="recurrenceCard">
+        <div class="section-card-header">
+          <div class="section-label">Step 2</div>
+          <h3>Recurrence Relation</h3>
+        </div>
+        <div class="recurrence-body" id="recurrenceBody"></div>
+      </div>
+
+      <!-- Observations & Suggestions -->
+      <div class="section-card" id="obsCard">
+        <div class="section-card-header">
+          <div class="section-label">Analysis</div>
+          <h3>Observations &amp; Suggestions</h3>
+        </div>
+        <div id="obsList"></div>
+        <div id="sugList"></div>
+      </div>
+
+    </div>
+
+    <!-- Error state -->
+    <div class="error-state hidden" id="errorState">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="40" height="40">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="12" y1="8" x2="12" y2="12"/>
+        <line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+      <p id="errorMsg"></p>
+    </div>
+
+  </section>
+
+</main>
+
+<!-- CodeMirror -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/clike/clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>

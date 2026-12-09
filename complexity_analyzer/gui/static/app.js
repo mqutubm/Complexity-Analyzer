@@ -1,307 +1,370 @@
+/* ─────────────────────────────────────────────────────────
+   Algorithm Complexity Analyzer — Frontend Script
+   app.js
+───────────────────────────────────────────────────────── */
+
 'use strict';
 
-const $ = (id) => document.getElementById(id);
+// ── DOM references ────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const analyzeBtn    = $('analyzeBtn');
+const clearBtn      = $('clearBtn');
+const langSelect    = $('langSelect');
+const themeToggle   = $('themeToggle');
+const demoChips     = $('demoChips');
 
-const analyzeBtn = $('analyzeBtn');
-const analyzeSpinner = $('analyzeSpinner');
-const themeToggle = $('themeToggle');
-const clearBtn = $('clearBtn');
-const langSelect = $('langSelect');
-const sampleButtons = $('sampleButtons');
-const copyResultsBtn = $('copyResultsBtn');
+const emptyState    = $('emptyState');
+const resultsContent= $('resultsContent');
+const errorState    = $('errorState');
+const errorMsg      = $('errorMsg');
 
-const emptyState = $('emptyState');
-const loadingState = $('loadingState');
-const errorState = $('errorState');
-const resultState = $('resultState');
-const errorText = $('errorText');
+const resultHeader  = $('resultHeader');
+const scoreSection  = $('scoreSection');
+const caseGrid      = $('caseGrid');
+const breakdownGrid = $('breakdownGrid');
+const breakdownCard = $('breakdownCard');
+const recurrenceCard= $('recurrenceCard');
+const recurrenceBody= $('recurrenceBody');
+const obsCard       = $('obsCard');
+const obsList       = $('obsList');
+const sugList       = $('sugList');
 
-const timeComplexity = $('timeComplexity');
-const spaceComplexity = $('spaceComplexity');
-const explanationText = $('explanationText');
-const detectedLanguage = $('detectedLanguage');
-const codeEditor = $('codeEditor');
+// ── CodeMirror Setup ─────────────────────────────────────
+const cm = CodeMirror.fromTextArea($('codeEditor'), {
+  theme:        'dracula',
+  mode:         'python',
+  lineNumbers:  true,
+  tabSize:      4,
+  indentWithTabs: false,
+  lineWrapping: false,
+  autofocus:    true,
+  extraKeys: {
+    'Ctrl-Enter': runAnalysis,
+    'Cmd-Enter':  runAnalysis,
+    Tab: cm => cm.execCommand('indentMore'),
+  },
+});
+cm.setSize('100%', '100%');
 
-const THEME_KEY = 'complexity-theme';
+// ── Theme Toggle ─────────────────────────────────────────
+const THEME_KEY = 'aca-theme';
+(function initTheme() {
+  if (localStorage.getItem(THEME_KEY) === 'light') enableLight();
+})();
 
+themeToggle.addEventListener('click', () => {
+  if (document.body.classList.contains('light')) {
+    document.body.classList.remove('light');
+    cm.setOption('theme', 'dracula');
+    localStorage.setItem(THEME_KEY, 'dark');
+  } else {
+    enableLight();
+    localStorage.setItem(THEME_KEY, 'light');
+  }
+});
+
+function enableLight() {
+  document.body.classList.add('light');
+  cm.setOption('theme', 'default');
+}
+
+// ── Language → CodeMirror mode map ───────────────────────
 const LANG_MODES = {
-  auto: 'python',
-  python: 'python',
-  cpp: 'text/x-c++src',
-  c: 'text/x-csrc',
-  java: 'text/x-java',
+  python:     'python',
+  c:          'text/x-csrc',
+  cpp:        'text/x-c++src',
+  java:       'text/x-java',
   javascript: 'javascript',
   pseudocode: 'text/plain',
+  auto:       null,
 };
 
-const SAMPLE_CODE = [
-  {
-    name: 'Binary Search',
-    language: 'python',
-    code: `def binary_search(arr, x):
-    left, right = 0, len(arr) - 1
-    while left <= right:
-        mid = (left + right) // 2
-        if arr[mid] == x:
-            return mid
-        if arr[mid] < x:
-            left = mid + 1
-        else:
-            right = mid - 1
-    return -1`,
-  },
-  {
-    name: 'Bubble Sort',
-    language: 'cpp',
-    code: `void bubbleSort(vector<int>& a) {
-    int n = a.size();
-    for (int i = 0; i < n; i++) {
-        for (int j = 0; j < n - i - 1; j++) {
-            if (a[j] > a[j + 1]) swap(a[j], a[j + 1]);
-        }
-    }
-}`,
-  },
-  {
-    name: 'DFS',
-    language: 'java',
-    code: `void dfs(int node, List<List<Integer>> g, boolean[] vis) {
-    vis[node] = true;
-    for (int nxt : g.get(node)) {
-        if (!vis[nxt]) dfs(nxt, g, vis);
-    }
-}`,
-  },
-];
+langSelect.addEventListener('change', () => {
+  const mode = LANG_MODES[langSelect.value] || 'python';
+  cm.setOption('mode', mode);
+});
 
-const editor = window.CodeMirror
-  ? CodeMirror.fromTextArea(codeEditor, {
-      mode: LANG_MODES.auto,
-      theme: 'material-darker',
-      lineNumbers: true,
-      tabSize: 4,
-      indentUnit: 4,
-      lineWrapping: false,
-      viewportMargin: Infinity,
-      extraKeys: {
-        'Ctrl-Enter': runAnalysis,
-        'Cmd-Enter': runAnalysis,
-      },
-    })
-  : null;
+// ── Clear ────────────────────────────────────────────────
+clearBtn.addEventListener('click', () => {
+  cm.setValue('');
+  cm.focus();
+  showEmpty();
+});
 
-if (editor) {
-  editor.setSize('100%', '100%');
-}
-
-function getEditorValue() {
-  return editor ? editor.getValue() : codeEditor.value;
-}
-
-function setEditorValue(value) {
-  if (editor) {
-    editor.setValue(value);
-    return;
-  }
-  codeEditor.value = value;
-}
-
-function setEditorMode(mode) {
-  if (editor) {
-    editor.setOption('mode', mode);
-  }
-}
-
-function focusEditor() {
-  if (editor) {
-    editor.focus();
-    return;
-  }
-  codeEditor.focus();
-}
-
-function setState(state) {
-  emptyState.classList.add('hidden');
-  loadingState.classList.add('hidden');
-  errorState.classList.add('hidden');
-  resultState.classList.add('hidden');
-
-  if (state === 'empty') emptyState.classList.remove('hidden');
-  if (state === 'loading') loadingState.classList.remove('hidden');
-  if (state === 'error') errorState.classList.remove('hidden');
-  if (state === 'result') resultState.classList.remove('hidden');
-}
-
-function setLoading(isLoading) {
-  analyzeBtn.disabled = isLoading;
-  analyzeSpinner.classList.toggle('hidden', !isLoading);
-}
-
-function getCompactExplanation(data) {
-  const parts = [];
-  if (data.description) parts.push(data.description);
-
-  if (Array.isArray(data.observations) && data.observations.length) {
-    const first = String(data.observations[0]).replace(/\[[^\]]+\]/g, '').trim();
-    if (first) parts.push(first);
-  }
-
-  return parts.join(' ');
-}
-
-function normalizeResult(data) {
-  return {
-    time:
-      data?.time_complexity ||
-      data?.complexity?.worst?.notation ||
-      'N/A',
-    space:
-      data?.space_complexity ||
-      data?.complexity?.space?.notation ||
-      'N/A',
-    explanation:
-      data?.explanation ||
-      getCompactExplanation(data) ||
-      'Complexity extracted from loop/recursion structure.',
-    language:
-      data?.detected_language ||
-      data?.language ||
-      langSelect.value ||
-      'Unknown',
-  };
-}
-
-function renderResult(data) {
-  const normalized = normalizeResult(data);
-
-  timeComplexity.textContent = normalized.time;
-  spaceComplexity.textContent = normalized.space;
-  explanationText.textContent = normalized.explanation;
-  detectedLanguage.textContent = normalized.language;
-
-  setState('result');
-}
-
-async function postAnalyze(endpoint, code) {
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code }),
-  });
-  const isJson = (response.headers.get('content-type') || '').includes('application/json');
-  const payload = isJson ? await response.json() : {};
-  return { response, payload };
-}
+// ── Analyze button ────────────────────────────────────────
+analyzeBtn.addEventListener('click', runAnalysis);
 
 async function runAnalysis() {
-  const code = getEditorValue().trim();
-  if (!code) {
-    setState('empty');
-    return;
-  }
+  const code = cm.getValue().trim();
+  if (!code) { showEmpty(); return; }
 
   setLoading(true);
-  setState('loading');
+  hideAll();
 
   try {
-    let { response, payload } = await postAnalyze('/analyze', code);
-    if (response.status === 404) {
-      ({ response, payload } = await postAnalyze('/api/analyze', code));
-    }
-
-    if (!response.ok || payload.error) {
-      throw new Error(payload.error || 'Failed to analyze snippet.');
-    }
-
-    renderResult(payload);
-  } catch (error) {
-    errorText.textContent = error.message || 'Unexpected error while analyzing.';
-    setState('error');
+    const resp = await fetch('/api/analyze', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ code, language: langSelect.value }),
+    });
+    const data = await resp.json();
+    if (!resp.ok || data.error) throw new Error(data.error || 'Analysis failed');
+    renderResults(data);
+  } catch (err) {
+    showError(err.message || 'Something went wrong. Make sure the server is running.');
   } finally {
     setLoading(false);
   }
 }
 
-function setupSamples() {
-  SAMPLE_CODE.forEach((sample) => {
-    const btn = document.createElement('button');
-    btn.className = 'sample-btn';
-    btn.type = 'button';
-    btn.textContent = sample.name;
-    btn.addEventListener('click', () => {
-      setEditorValue(sample.code);
-      langSelect.value = sample.language;
-      setEditorMode(LANG_MODES[sample.language] || 'python');
-      setState('empty');
+// ── Load demos on startup ────────────────────────────────
+(async function loadDemos() {
+  try {
+    const resp = await fetch('/api/demos');
+    const demos = await resp.json();
+    demos.forEach(d => {
+      const chip = document.createElement('button');
+      chip.className = 'demo-chip';
+      chip.innerHTML = `${d.name} <span class="chip-badge ${badgeClass(d.complexity)}">${d.complexity}</span>`;
+      chip.addEventListener('click', () => loadDemo(d));
+      demoChips.appendChild(chip);
     });
-    sampleButtons.appendChild(btn);
-  });
+  } catch { /* server not ready yet */ }
+})();
+
+function badgeClass(c) {
+  if (c.includes('log n') && !c.includes('n log')) return 'badge-fast';
+  if (c === 'O(1)') return 'badge-fast';
+  if (c.includes('n log') || c === 'O(n)') return 'badge-med';
+  if (c.includes('2^') || c.includes('n!')) return 'badge-exp';
+  return 'badge-slow';
 }
 
-function copyResult() {
-  const text = [
-    `Time Complexity: ${timeComplexity.textContent}`,
-    `Space Complexity: ${spaceComplexity.textContent}`,
-    `Language: ${detectedLanguage.textContent}`,
-    `Explanation: ${explanationText.textContent}`,
-  ].join('\n');
-
-  navigator.clipboard.writeText(text).then(() => {
-    const original = copyResultsBtn.textContent;
-    copyResultsBtn.textContent = 'Copied';
-    setTimeout(() => {
-      copyResultsBtn.textContent = original;
-    }, 900);
-  }).catch(() => {
-    copyResultsBtn.textContent = 'Copy failed';
-    setTimeout(() => {
-      copyResultsBtn.textContent = 'Copy';
-    }, 900);
-  });
+function loadDemo(demo) {
+  cm.setValue(demo.code);
+  langSelect.value = demo.language;
+  const mode = LANG_MODES[demo.language] || 'python';
+  cm.setOption('mode', mode);
+  runAnalysis();
 }
 
-function applyTheme(theme) {
-  const isLight = theme === 'light';
-  document.body.classList.toggle('light', isLight);
-  if (editor) {
-    editor.setOption('theme', isLight ? 'default' : 'material-darker');
+// ── State helpers ────────────────────────────────────────
+function setLoading(on) {
+  analyzeBtn.disabled = on;
+  analyzeBtn.classList.toggle('loading', on);
+}
+
+function hideAll() {
+  emptyState.classList.add('hidden');
+  resultsContent.style.display = 'none';
+  errorState.classList.add('hidden');
+}
+
+function showEmpty() {
+  hideAll();
+  emptyState.classList.remove('hidden');
+}
+
+function showError(msg) {
+  hideAll();
+  errorMsg.textContent = msg;
+  errorState.classList.remove('hidden');
+}
+
+// ── Render results ───────────────────────────────────────
+function renderResults(d) {
+  hideAll();
+
+  // Header
+  resultHeader.innerHTML = `
+    <div class="result-header-inner">
+      <span class="lang-badge lang-${d.language}">${d.language}</span>
+      <div>
+        ${d.known_algorithm ? `<div class="result-algo-name">${escHtml(d.known_algorithm)}</div>` : ''}
+        <div class="result-desc">${escHtml(d.description)}</div>
+      </div>
+    </div>`;
+
+  // Score meter
+  const rank = d.worst_rank || 5;
+  const pct  = Math.min(100, (rank / 10) * 100);
+  const meterColor = complexityColor(rank);
+  scoreSection.innerHTML = `
+    <div class="score-card">
+      <div class="score-label">Complexity Overview</div>
+      <div class="complexity-meter">
+        <div class="complexity-meter-fill" id="meterFill"
+             style="width:0%;background:${meterColor}"></div>
+      </div>
+      <div class="score-values">
+        <div class="score-val">
+          <div class="score-val-label">Best</div>
+          <div class="score-val-text" style="color:var(--emerald)">${escHtml(d.complexity.best?.notation || '—')}</div>
+        </div>
+        <div class="score-val">
+          <div class="score-val-label">Average</div>
+          <div class="score-val-text" style="color:var(--amber)">${escHtml(d.complexity.average?.notation || '—')}</div>
+        </div>
+        <div class="score-val">
+          <div class="score-val-label">Worst</div>
+          <div class="score-val-text" style="color:var(--rose)">${escHtml(d.complexity.worst?.notation || '—')}</div>
+        </div>
+        <div class="score-val">
+          <div class="score-val-label">Space</div>
+          <div class="score-val-text" style="color:var(--cyan)">${escHtml(d.complexity.space?.notation || '—')}</div>
+        </div>
+      </div>
+    </div>`;
+  setTimeout(() => {
+    const fill = $('meterFill');
+    if (fill) fill.style.width = pct + '%';
+  }, 60);
+
+  // Case cards
+  const cases = [
+    { key: 'best',    label: 'Best Case',    type: 'best',    notation: 'Omega (Ω)' },
+    { key: 'average', label: 'Average Case', type: 'average', notation: 'Theta (Θ)' },
+    { key: 'worst',   label: 'Worst Case',   type: 'worst',   notation: 'Big-O (O)' },
+    { key: 'space',   label: 'Space',        type: 'space',   notation: 'Auxiliary' },
+  ];
+  caseGrid.innerHTML = cases.map(c => {
+    const comp = d.complexity[c.key];
+    if (!comp) return '';
+    return `
+      <div class="case-card case-${c.type}">
+        <div class="case-card-top">
+          <span class="case-card-type type-${c.type}">${c.label}</span>
+          <span class="case-notation">${c.notation}</span>
+        </div>
+        <div class="case-complexity">${escHtml(comp.notation)}</div>
+        <div class="case-explanation">${escHtml(comp.explanation)}</div>
+      </div>`;
+  }).join('');
+
+  // Breakdown
+  renderBreakdown(d.breakdown);
+
+  // Recurrence
+  if (d.recurrence) {
+    recurrenceCard.classList.remove('hidden');
+    renderRecurrence(d.recurrence);
+  } else {
+    recurrenceCard.classList.add('hidden');
   }
+
+  // Observations
+  renderObservations(d.observations, d.suggestions);
+
+  resultsContent.style.display = 'flex';
 }
 
-function initTheme() {
-  const stored = localStorage.getItem(THEME_KEY) || 'dark';
-  applyTheme(stored);
+function complexityColor(rank) {
+  if (rank <= 2) return 'linear-gradient(90deg, #34d399, #6ee7b7)';
+  if (rank <= 4) return 'linear-gradient(90deg, #34d399, #fbbf24)';
+  if (rank <= 6) return 'linear-gradient(90deg, #fbbf24, #fb923c)';
+  if (rank <= 8) return 'linear-gradient(90deg, #fb923c, #f43f5e)';
+  return 'linear-gradient(90deg, #f43f5e, #a21caf)';
 }
 
-function initializeMotion() {
-  const nodes = document.querySelectorAll('[data-motion]');
-  nodes.forEach((node, index) => {
-    if (!node.style.getPropertyValue('--motion-delay')) {
-      node.style.setProperty('--motion-delay', `${index * 70}ms`);
-    }
-  });
+// ── Breakdown renderer ───────────────────────────────────
+function renderBreakdown(b) {
+  const rows = [];
+
+  // Loops
+  const nd = b.max_nesting;
+  const dc = nd <= 1 ? 'depth-' + nd : nd === 2 ? 'depth-2' : nd === 3 ? 'depth-3' : 'depth-high';
+  rows.push(['Loops', b.loops.length
+    ? b.loops.slice(0, 4).map(l => `<span class="tag tag-loop">${escHtml(l.split('(')[0].trim())}</span>`).join('') +
+      (b.loops.length > 4 ? `<span class="tag">+${b.loops.length - 4} more</span>` : '')
+    : '<span style="color:var(--text-3)">None</span>']);
+
+  rows.push(['Max Nesting', `<span class="depth-badge ${dc}">${nd}</span>`]);
+
+  rows.push(['Recursion', b.has_recursion
+    ? b.recursive_funcs.map(f => `<span class="tag tag-rec">${escHtml(f)}</span>`).join('')
+    : '<span style="color:var(--text-3)">None</span>']);
+
+  rows.push(['Conditionals', b.conditionals.length
+    ? b.conditionals.slice(0, 3).map(c => `<span class="tag tag-cond">${escHtml(c)}</span>`).join('') +
+      (b.conditionals.length > 3 ? `<span class="tag">+${b.conditionals.length - 3}</span>` : '')
+    : '<span style="color:var(--text-3)">None</span>']);
+
+  rows.push(['Built-in Calls', b.builtin_calls.length
+    ? b.builtin_calls.slice(0, 4).map(([n, c]) =>
+        `<span class="tag tag-builtin">${escHtml(n)}()</span>`).join('')
+    : '<span style="color:var(--text-3)">None</span>']);
+
+  rows.push(['Functions', b.functions.length
+    ? b.functions.slice(0, 5).map(f => `<span class="tag tag-func">${escHtml(f)}</span>`).join('')
+    : '<span style="color:var(--text-3)">—</span>']);
+
+  if (b.data_structures && b.data_structures.length) {
+    rows.push(['Data Structures', [...new Set(b.data_structures)].map(s =>
+      `<span class="tag">${escHtml(s)}</span>`).join('')]);
+  } else {
+    rows.push(['Data Structures', '<span style="color:var(--text-3)">None</span>']);
+  }
+
+  breakdownGrid.innerHTML = rows.map(([key, val]) => `
+    <div class="breakdown-row">
+      <div class="breakdown-key">${key}</div>
+      <div class="breakdown-val">${val}</div>
+    </div>`).join('');
 }
 
-themeToggle.addEventListener('click', () => {
-  const next = document.body.classList.contains('light') ? 'dark' : 'light';
-  localStorage.setItem(THEME_KEY, next);
-  applyTheme(next);
-});
+// ── Recurrence renderer ──────────────────────────────────
+function renderRecurrence(r) {
+  recurrenceBody.innerHTML = `
+    <div class="recurrence-eq">${escHtml(r.relation)}</div>
+    <div class="recurrence-meta">
+      ${r.master_case ? `
+        <div class="meta-row">
+          <span class="meta-key">Theorem</span>
+          <span class="meta-val muted">${escHtml(r.master_case)}</span>
+        </div>` : ''}
+      <div class="meta-row">
+        <span class="meta-key">Solution</span>
+        <span class="meta-val highlight">${escHtml(r.solution)}</span>
+      </div>
+      <div class="meta-row">
+        <span class="meta-key">Stack Space</span>
+        <span class="meta-val">${escHtml(r.space)}</span>
+      </div>
+    </div>`;
+}
 
-langSelect.addEventListener('change', () => {
-  setEditorMode(LANG_MODES[langSelect.value] || 'python');
-});
+// ── Observations renderer ─────────────────────────────────
+function renderObservations(obs, sug) {
+  // Parse [OK] / [!!] icons
+  function parseObs(text) {
+    text = escHtml(text).replace(/\[bold cyan\](.*?)\[\/bold cyan\]/gi, '<strong style="color:var(--cyan)">$1</strong>');
+    if (text.startsWith('[OK]')) return { icon: '✓', cls: 'emerald', text: text.replace('[OK]', '').trim() };
+    if (text.startsWith('[!!]')) return { icon: '!', cls: 'rose',    text: text.replace('[!!]', '').trim() };
+    return { icon: '·', cls: 'text-3', text };
+  }
 
-clearBtn.addEventListener('click', () => {
-  setEditorValue('');
-  setState('empty');
-  focusEditor();
-});
+  obsList.innerHTML = obs.length ? `
+    <div class="obs-list">${obs.map(o => {
+      const p = parseObs(o);
+      return `<div class="obs-item">
+        <span class="obs-icon" style="color:var(--${p.cls})">${p.icon}</span>
+        <span class="obs-text">${p.text}</span>
+      </div>`;
+    }).join('')}</div>` : '';
 
-analyzeBtn.addEventListener('click', runAnalysis);
-copyResultsBtn.addEventListener('click', copyResult);
+  sugList.innerHTML = sug.length ? `
+    <div class="sug-list">${sug.map(s => `
+      <div class="sug-item">
+        <span class="sug-arrow">-&gt;</span>
+        <span class="sug-text">${escHtml(s)}</span>
+      </div>`).join('')}</div>` : '';
+}
 
-setupSamples();
-initTheme();
-initializeMotion();
-setState('empty');
+// ── Utility ──────────────────────────────────────────────
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
